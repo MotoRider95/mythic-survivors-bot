@@ -22,6 +22,7 @@ data class FrameDetections(
 )
 
 object VectorEngine {
+    // Порог Survival-First: при опасности выше порога любой дроп и алтари игнорируются
     private const val SURVIVAL_THRESHOLD = 1.35f
 
     fun computeMoveVector(d: FrameDetections, antiStuckTurn: Vec2?): Vec2 {

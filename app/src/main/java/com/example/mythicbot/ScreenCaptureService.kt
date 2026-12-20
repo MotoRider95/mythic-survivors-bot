@@ -30,6 +30,8 @@ class ScreenCaptureService : Service() {
 
     @Volatile private var running = false
     private var lastTickMs = 0L
+    private var lastTapMs = 0L
+    private var activeTapCooldownMs = 700L
     private var turnSign = 1f
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -108,30 +110,45 @@ class ScreenCaptureService : Service() {
 
         imageReader?.setOnImageAvailableListener({ reader ->
             val img = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-            img.close()
-            if (!running) return@setOnImageAvailableListener
+            if (!running) {
+                img.close()
+                return@setOnImageAvailableListener
+            }
 
             val now = System.currentTimeMillis()
-            if (now - lastTickMs < 130L) return@setOnImageAvailableListener
+            if (now - lastTickMs < 150L) {
+                img.close()
+                return@setOnImageAvailableListener
+            }
             lastTickMs = now
 
-            // Базовый каркас цикла: здесь подключается CV-детектор кадров
-            val detections = FrameDetections(
-                dangerVectorsRepel = emptyList(),
-                heartOrBomb = null,
-                chestArrow = null,
-                flameOrBuffCircle = null,
-                isInsideBuffCircle = false
-            )
-            turnSign = -turnSign
-            val antiStuck = Vec2(0.15f * turnSign, 0.05f)
-            val moveVec = VectorEngine.computeMoveVector(detections, antiStuck)
+            val bitmap = try {
+                FrameAnalyzer.imageToScaledBitmap(img, targetWidth = 270)
+            } finally {
+                img.close()
+            }
 
-            overlayController?.updateVector(moveVec)
+            when (val action = FrameAnalyzer.analyze(bitmap, metrics.widthPixels.toFloat(), metrics.heightPixels.toFloat())) {
+                is AnalyzerAction.Tap -> {
+                    if (now - lastTapMs > activeTapCooldownMs) {
+                        lastTapMs = now
+                        activeTapCooldownMs = action.cooldownMs
+                        BotAccessibilityService.instance?.tap(action.x, action.y)
+                    }
+                }
+                is AnalyzerAction.Move -> {
+                    turnSign = -turnSign
+                    val antiStuck = Vec2(0.12f * turnSign, 0.04f)
+                    val moveVec = VectorEngine.computeMoveVector(action.detections, antiStuck)
+                    overlayController?.updateVector(moveVec)
 
-            val joyX = metrics.widthPixels * 0.5f
-            val joyY = metrics.heightPixels * 0.82f
-            BotAccessibilityService.instance?.swipeJoystick(joyX, joyY, moveVec)
+                    val joyX = metrics.widthPixels * 0.5f
+                    val joyY = metrics.heightPixels * 0.82f
+                    BotAccessibilityService.instance?.swipeJoystick(joyX, joyY, moveVec)
+                }
+                AnalyzerAction.Wait -> Unit
+            }
+            bitmap.recycle()
         }, workerHandler)
     }
 

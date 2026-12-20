@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "Mythic Survivors Bot (Honor 600)"
+            text = "Mythic Survivors Bot v0.3 (Honor 600)"
             textSize = 20f
         }
         statusText = TextView(this).apply {
