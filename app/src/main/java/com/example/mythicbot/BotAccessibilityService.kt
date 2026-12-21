@@ -14,8 +14,8 @@ class BotAccessibilityService : AccessibilityService() {
         centerX: Float,
         centerY: Float,
         dir: Vec2,
-        radiusPx: Float = 140f,
-        durationMs: Long = 160L
+        radiusPx: Float = 145f,
+        durationMs: Long = 260L
     ) {
         val n = dir.normalized()
         if (n.length() < 0.05f) return

@@ -1,36 +1,17 @@
 package com.example.mythicbot
 
-import android.app.Activity
 import android.content.Intent
-import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
-
-    private val projectionLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val intent = Intent(this, ScreenCaptureService::class.java).apply {
-                action = ScreenCaptureService.ACTION_START
-                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(ScreenCaptureService.EXTRA_DATA, result.data)
-            }
-            startForegroundService(intent)
-            statusText.text = "Статус: запущен оверлей и захват экрана"
-        } else {
-            statusText.text = "Статус: захват экрана отклонён"
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,11 +22,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "Mythic Survivors Bot v0.3 (Honor 600)"
+            text = "Mythic Bot v0.4 (Кнопка поверх игры)"
             textSize = 20f
         }
         statusText = TextView(this).apply {
-            text = "Шаг 1: Спец. возможности -> Шаг 2: Поверх окон -> Шаг 3: Старт"
+            text = "1. Включи Спец. возможности\n" +
+                "2. Разреши Показ поверх окон\n" +
+                "3. Нажми Показать кнопку СТАРТ/СТОП"
             setPadding(0, 24, 0, 32)
         }
 
@@ -67,21 +50,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val btnStart = Button(this).apply {
-            text = "3. Запустить бота (MediaProjection)"
+        val btnShowBubble = Button(this).apply {
+            text = "3. Показать кнопку СТАРТ/СТОП"
             setOnClickListener {
-                val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                projectionLauncher.launch(mgr.createScreenCaptureIntent())
+                if (!Settings.canDrawOverlays(this@MainActivity)) {
+                    statusText.text = "Сначала разреши показ поверх окон (шаг 2)"
+                    return@setOnClickListener
+                }
+                startService(Intent(this@MainActivity, FloatingControlService::class.java))
+                statusText.text = "Кнопка СТАРТ/СТОП запущена поверх экрана"
             }
         }
 
-        val btnStop = Button(this).apply {
-            text = "Остановить"
+        val btnHideBubble = Button(this).apply {
+            text = "Скрыть кнопку"
             setOnClickListener {
-                startService(Intent(this@MainActivity, ScreenCaptureService::class.java).apply {
-                    action = ScreenCaptureService.ACTION_STOP
+                startService(Intent(this@MainActivity, FloatingControlService::class.java).apply {
+                    action = FloatingControlService.ACTION_STOP
                 })
-                statusText.text = "Статус: остановлен"
+                statusText.text = "Кнопка скрыта"
             }
         }
 
@@ -89,8 +76,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(statusText)
         root.addView(btnAccessibility)
         root.addView(btnOverlay)
-        root.addView(btnStart)
-        root.addView(btnStop)
+        root.addView(btnShowBubble)
+        root.addView(btnHideBubble)
         setContentView(root)
     }
 }
